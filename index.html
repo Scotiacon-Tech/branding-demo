@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Branding demo</title>
+  <style>
+    /* The site's own colours, used wherever the organisation has not set one.
+       apply() fills in --org-light-* and --org-dark-* (see paintColours below),
+       so each theme picks up the organisation's colour when there is one. */
+    :root {
+      --primary: var(--org-light-primary, #1867C0);
+      --on-primary: var(--org-light-on-primary, #FFFFFF);
+      --secondary: var(--org-light-secondary, #0D47A1);
+      --on-secondary: var(--org-light-on-secondary, #FFFFFF);
+      --success: var(--org-light-success, #4CAF50);
+      --on-success: var(--org-light-on-success, #FFFFFF);
+      --warning: var(--org-light-warning, #FB8C00);
+      --on-warning: var(--org-light-on-warning, #000000);
+      --surface: rgba(255, 255, 255, 0.92);
+      --on-surface: #1D1D1F;
+      --muted: #5F6368;
+      color-scheme: light;
+    }
+    /* The script dims the background in dark mode under the class
+       v-theme--dark (Vuetify's), so the site's dark mode uses that class too. */
+    :root.v-theme--dark {
+      --primary: var(--org-dark-primary, #8AB4F8);
+      --on-primary: var(--org-dark-on-primary, #000000);
+      --secondary: var(--org-dark-secondary, #A1C2FA);
+      --on-secondary: var(--org-dark-on-secondary, #000000);
+      --success: var(--org-dark-success, #81C995);
+      --on-success: var(--org-dark-on-success, #000000);
+      --warning: var(--org-dark-warning, #FDD663);
+      --on-warning: var(--org-dark-on-warning, #000000);
+      --surface: rgba(30, 30, 32, 0.92);
+      --on-surface: #E8EAED;
+      --muted: #9AA0A6;
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #202124; }
+
+    /* The site's own background, shown only where the organisation's will not
+       be (no organisation, or no picture of its own): see showDefault. */
+    .site-default {
+      --org-background-default: linear-gradient(135deg, #3A4A6B, #1B2333);
+    }
+
+    /* "v-application bg-image": bg-image takes the organisation's background,
+       and v-application is where the script puts an occasion's effect (snow,
+       confetti, fireworks), behind the content. */
+    #app { min-height: 100vh; display: flex; flex-direction: column; }
+
+    header {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 12px 16px; background: var(--primary); color: var(--on-primary);
+    }
+    header img { height: 40px; width: auto; border-radius: 6px; background: #fff; padding: 2px 6px; }
+    header .name { font-weight: 600; font-size: 1.15rem; flex: 1; min-width: 0; }
+    header button {
+      font: inherit; border: 1px solid currentColor; background: transparent; color: inherit;
+      border-radius: 999px; padding: 6px 14px; cursor: pointer;
+    }
+
+    main { flex: 1; width: 100%; max-width: 56rem; margin: 0 auto; padding: 32px 16px; display: grid; gap: 16px; }
+    .card { background: var(--surface); color: var(--on-surface); border-radius: 12px; padding: 20px; }
+    .card h2 { margin-top: 0; }
+    .muted { color: var(--muted); }
+
+    .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn { border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; font-weight: 600; }
+    .btn.primary { background: var(--primary); color: var(--on-primary); }
+    .btn.secondary { background: var(--secondary); color: var(--on-secondary); }
+    .btn.success { background: var(--success); color: var(--on-success); }
+    .btn.warning { background: var(--warning); color: var(--on-warning); }
+
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+    dt { font-weight: 600; }
+    dd { margin: 0; overflow-wrap: anywhere; }
+    code { font-size: 0.9em; }
+
+    footer { padding: 16px; text-align: center; color: #fff; text-shadow: 0 1px 3px #000; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div id="app" class="v-application bg-image">
+    <header>
+      <img id="logo" alt="" hidden>
+      <span class="name" id="site-name">An event site</span>
+      <button type="button" id="theme-toggle">Dark mode</button>
+    </header>
+
+    <main>
+      <section class="card">
+        <h2>A third-party site wearing an organisation's look</h2>
+        <p>
+          This page is not part of Graze. It loads <code>/embed/organisation.js</code> from the
+          auth service, which works out the organisation from the page's domain and lays its
+          colours, logo, favicon, background, seasonal effects and stylesheet over the page.
+        </p>
+        <div class="buttons">
+          <button class="btn primary" type="button">Primary</button>
+          <button class="btn secondary" type="button">Secondary</button>
+          <button class="btn success" type="button">Success</button>
+          <button class="btn warning" type="button">Warning</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>What the auth service answered</h2>
+        <dl id="details">
+          <dt>Status</dt><dd id="status">Loading…</dd>
+        </dl>
+      </section>
+    </main>
+
+    <footer id="footer"></footer>
+  </div>
+
+  <script>
+    // Where the auth service is. In production this is the auth service's
+    // own host; here it can be changed with ?auth=… on the address.
+    var params = new URLSearchParams(window.location.search);
+    var AUTH = (params.get('auth') || 'https://auth.scotiacon.org.uk').replace(/\/+$/, '');
+
+    // The organisation is the one whose domains include this page's host. A
+    // page on a host that is no organisation's (localhost, a file) can name
+    // one with ?domain=…, to preview that organisation's look.
+    var DOMAIN = params.get('domain') || undefined;
+
+    var root = document.documentElement;
+    var app = document.getElementById('app');
+
+    // The script fills in a Vuetify theme's colours. A site without Vuetify
+    // hands it an object of the same shape and reads the colours back out.
+    var palette = { themes: { value: { light: { colors: {} }, dark: { colors: {} } } } };
+
+    function paintColours() {
+      ['light', 'dark'].forEach(function (mode) {
+        var colours = palette.themes.value[mode].colors;
+        Object.keys(colours).forEach(function (name) {
+          root.style.setProperty('--org-' + mode + '-' + name, colours[name]);
+        });
+      });
+    }
+
+    function showDefault() {
+      app.classList.add('site-default');
+    }
+
+    function setDark(dark) {
+      root.classList.toggle('v-theme--dark', dark);
+      document.getElementById('theme-toggle').textContent = dark ? 'Light mode' : 'Dark mode';
+    }
+
+    function row(label, value) {
+      var dt = document.createElement('dt');
+      var dd = document.createElement('dd');
+      dt.textContent = label;
+      dd.textContent = value;
+      document.getElementById('details').append(dt, dd);
+    }
+
+    setDark(window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.getElementById('theme-toggle').addEventListener('click', function () {
+      setDark(!root.classList.contains('v-theme--dark'));
+    });
+    document.getElementById('footer').textContent = 'Auth service: ' + AUTH + (DOMAIN ? ' · domain: ' + DOMAIN : '');
+
+    function start() {
+      var status = document.getElementById('status');
+      if (!window.GrazeOrganisation) {
+        status.textContent = 'The script could not be loaded from ' + AUTH + '/embed/organisation.js.';
+        showDefault();
+        return;
+      }
+
+      GrazeOrganisation.apply({
+        issuer: AUTH,
+        domain: DOMAIN,
+        theme: palette,      // the colours, read back by paintColours
+        layer: '.bg-image',  // the elements that show the background (the default)
+        css: true,           // add the organisation's stylesheet (the default)
+        html: false,         // never run the organisation's own HTML and scripts here
+      }).then(function (o) {
+        if (!o) {
+          status.textContent = 'No organisation has this domain, or the auth service could not be reached: the site keeps its own look.';
+          showDefault();
+          return;
+        }
+
+        paintColours();
+
+        var name = o.RegTitle || o.Name;
+        document.getElementById('site-name').textContent = name;
+        document.title = name;
+        if (o.LogoURL) {
+          var logo = document.getElementById('logo');
+          logo.src = o.LogoURL;
+          logo.alt = o.Name;
+          logo.hidden = false;
+        }
+
+        // Only set the site's own picture once it is known the organisation's
+        // will not show, so it is never fetched just to be covered up.
+        o.BackgroundShown.then(function (shown) {
+          if (!shown) {
+            showDefault();
+          }
+          row('Background', shown ? 'the organisation\'s' : 'the site\'s own (the organisation has none)');
+        });
+
+        status.textContent = o.SystemSite ? 'The system site\'s look' : 'Found';
+        row('Organisation', o.Name);
+        row('Slug', o.Slug || '—');
+        row('Logo', o.HasLogo ? 'yes' : 'no');
+        row('Favicon', o.HasFavicon ? 'yes' : 'no');
+        row('Colours set', Object.keys(palette.themes.value.light.colors).length + ' light, ' +
+          Object.keys(palette.themes.value.dark.colors).length + ' dark');
+        row('Stylesheet', o.CSS ? 'added' : 'none');
+
+        // A page that wears the look only for a while calls o.Stop() to end
+        // the background's timers and effects.
+        window.addEventListener('pagehide', o.Stop);
+      });
+    }
+
+    // The script is loaded from the configured auth service, then applied.
+    var script = document.createElement('script');
+    script.src = AUTH + '/embed/organisation.js';
+    script.onload = start;
+    script.onerror = start;
+    document.head.appendChild(script);
+  </script>
+</body>
+</html>

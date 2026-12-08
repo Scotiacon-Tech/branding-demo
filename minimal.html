@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Branding: the minimum</title>
+  <style>
+    body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; color: #fff; }
+    main { max-width: 40rem; margin: 0 auto; padding: 4rem 1rem; text-shadow: 0 1px 3px #000; }
+    img { max-height: 6rem; }
+  </style>
+</head>
+<!-- The organisation's background is drawn on every element with the class
+     bg-image (the default "layer"). -->
+<body class="bg-image">
+  <main>
+    <img id="logo" alt="" hidden>
+    <h1 id="title">An event site</h1>
+    <p>This page takes on the organisation's favicon, background, logo and name.</p>
+  </main>
+
+  <!-- 1. Load the script from the auth service. -->
+  <script src="https://auth.scotiacon.org.uk/embed/organisation.js"></script>
+
+  <!-- 2. Apply the organisation whose domain this page is on. -->
+  <script>
+    GrazeOrganisation.apply({ issuer: 'https://auth.scotiacon.org.uk' }).then(function (o) {
+      if (!o) {
+        return; // No organisation has this domain: keep the site's own look.
+      }
+      document.getElementById('title').textContent = o.RegTitle || o.Name;
+      if (o.LogoURL) {
+        var logo = document.getElementById('logo');
+        logo.src = o.LogoURL;
+        logo.hidden = false;
+      }
+    });
+  </script>
+</body>
+</html>
